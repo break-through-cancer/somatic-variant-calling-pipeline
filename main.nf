@@ -4,6 +4,8 @@
  *
  * Input: preprocessed tumor/normal BAM or CRAM files (one shared normal). No alignment is done.
  * Callers (pick any): MuTect1, DeepSomatic, Manta -> Strelka2.
+ * Annotation (optional): run_funcotator annotates one VCF per sample (SNVs + indels together) with
+ * Funcotator: the consensus VCF when there is one, otherwise each selected caller's own VCF.
  * Consensus: when run_consensus is on and at least two callers were selected, the callers'
  * calls are combined into a consensus VCF on top of each caller's own results.
  *
@@ -17,6 +19,8 @@ include { DEEPSOMATIC       } from './modules/local/deepsomatic'
 include { BED_TABIX         } from './modules/local/manta'
 include { MANTA_STRELKA     } from './subworkflows/local/manta_strelka'
 include { CONSENSUS_CALLING } from './subworkflows/local/consensus_calling'
+include { ANNOTATE_INPUTS   } from './subworkflows/local/annotate_inputs'
+include { FUNCOTATOR        } from './modules/local/funcotator'
 
 workflow {
 
@@ -84,6 +88,26 @@ workflow {
         }
         if (params.target_list && !params.target_list.toString().toLowerCase().endsWith('.bed')) {
             log.warn "DeepSomatic will receive ${params.target_list} as --interval-file; it has only been run with BED files."
+        }
+    }
+
+    def run_funcotator = params.run_funcotator.toString() == 'true'
+    if (run_funcotator) {
+        if (!params.funcotator_data_sources && !params.funcotator_data_sources_url) {
+            error "run_funcotator is on but no Funcotator data sources were given. Set funcotator_data_sources " +
+                  "(a .tar.gz on S3, e.g. a copy of funcotator_dataSources.v1.6.20190124s.tar.gz)."
+        }
+        if (params.funcotator_data_sources && params.funcotator_data_sources_url) {
+            error "Set only one of funcotator_data_sources and funcotator_data_sources_url"
+        }
+        if (!(params.ref.toString() in ['hg19', 'hg38'])) {
+            error "Funcotator supports ref hg19 or hg38, got: ${params.ref}"
+        }
+        if (!params.ref_dict) {
+            error "Funcotator needs ref_dict"
+        }
+        if (!(params.funcotator_output_format.toString().toUpperCase() in ['MAF', 'VCF'])) {
+            error "funcotator_output_format must be MAF or VCF, got: ${params.funcotator_output_format}"
         }
     }
 
@@ -165,6 +189,7 @@ workflow {
     // -----------------------------------------------------------------------
     // Consensus
     // -----------------------------------------------------------------------
+    consensus_vcf = Channel.empty()
     if (run_consensus) {
         CONSENSUS_CALLING(
             mutect_vcf,
@@ -173,6 +198,32 @@ workflow {
             strelka_indels,
             ref_fasta,
             ref_fai
+        )
+        consensus_vcf = CONSENSUS_CALLING.out.final_vcf
+    }
+
+    // -----------------------------------------------------------------------
+    // Annotation (Funcotator)
+    // -----------------------------------------------------------------------
+    if (run_funcotator) {
+        if (run_consensus) {
+            // final_consensus.vcf.gz already holds the SNV and indel consensus in one VCF
+            annotate_ch = consensus_vcf.map { sample, vcf, tbi ->
+                tuple(sample, "${sample}.final_consensus".toString(), vcf, tbi)
+            }
+        } else {
+            // no consensus: one VCF per selected caller (Strelka's SNVs and indels merged first)
+            ANNOTATE_INPUTS(mutect_vcf, deepsomatic_vcf, strelka_snvs, strelka_indels)
+            annotate_ch = ANNOTATE_INPUTS.out.vcfs
+        }
+
+        FUNCOTATOR(
+            annotate_ch,
+            ref_fasta,
+            ref_fai,
+            ref_dict,
+            params.funcotator_data_sources ? file(params.funcotator_data_sources, checkIfExists: true) : [],
+            params.funcotator_transcript_list ? file(params.funcotator_transcript_list, checkIfExists: true) : []
         )
     }
 }

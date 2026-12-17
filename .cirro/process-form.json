@@ -28,6 +28,46 @@
         "type": "boolean",
         "default": true
       },
+      "run_funcotator": {
+        "title": "Annotate with Funcotator",
+        "description": "Annotate one VCF per sample, with SNVs and indels together: the consensus VCF when a consensus is made, otherwise each selected caller's own VCF (Strelka's SNVs and indels are merged first). Needs the Funcotator data sources below.",
+        "type": "boolean",
+        "default": false
+      },
+      "funcotator_data_sources": {
+        "title": "Funcotator data sources (.tar.gz)",
+        "description": "Required when Annotate with Funcotator is on. A copy on S3 of the Funcotator data sources tarball, e.g. funcotator_dataSources.v1.6.20190124s.tar.gz from gs://gcp-public-data--broad-references/funcotator/ (about 15 GB, includes gnomAD).",
+        "type": "string",
+        "multiple": false,
+        "pathType": "reference",
+        "file": "**/*"
+      },
+      "funcotator_output_format": {
+        "title": "Funcotator output format",
+        "description": "MAF or VCF.",
+        "type": "string",
+        "enum": [
+          "MAF",
+          "VCF"
+        ],
+        "default": "MAF"
+      },
+      "funcotator_use_gnomad": {
+        "title": "Funcotator: use gnomAD",
+        "description": "Unpack and use the gnomAD sources inside the data sources tarball. Fails if the tarball has none.",
+        "type": "boolean",
+        "default": false
+      },
+      "funcotator_transcript_selection_mode": {
+        "title": "Funcotator transcript selection",
+        "description": "How the transcript for detailed annotation is chosen.",
+        "type": "string",
+        "enum": [
+          "CANONICAL",
+          "BEST_EFFECT"
+        ],
+        "default": "CANONICAL"
+      },
       "ref": {
         "title": "Reference genome",
         "description": "Reference genome build. The selected build must match the FASTA, dictionary, indexes, annotation VCFs, and BAM alignment build.",
