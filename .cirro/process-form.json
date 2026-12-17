@@ -89,7 +89,7 @@
       },
       "run_partition": {
         "title": "DeepSomatic run partitions (multi-GPU, experimental)",
-        "description": "Add --run-partition to split the genome across GPU groups. Needs 2 or more GPUs and cannot be used with calling intervals. Leave off unless testing it. Default: off",
+        "description": "Cannot be used with Calling intervals: leave that field blank when this is on, or the run stops before starting. Adds --run-partition to split the genome across GPU groups. Needs 2 or more GPUs. Leave off unless testing it. Default: off",
         "type": "boolean",
         "default": false
       },
@@ -117,7 +117,7 @@
       },
       "target_list": {
         "title": "Calling intervals (BED or interval list)",
-        "description": "Optional regions restricting all callers (MuTect1, DeepSomatic, Manta, Strelka), e.g. the WGS calling regions without decoy/alt contigs. Leave blank for genome-wide calling. Cannot be combined with DeepSomatic run partitions.",
+        "description": "Optional regions restricting all callers (MuTect1, DeepSomatic, Manta, Strelka), e.g. the WGS calling regions without decoy/alt contigs. Leave blank for genome-wide calling. Must be blank when DeepSomatic run partitions is on (the run stops before starting otherwise).",
         "type": "string",
         "multiple": false,
         "pathType": "reference",
