@@ -62,6 +62,31 @@ workflow {
         }
     }
 
+    if ('deepsomatic' in callers) {
+        def n_gpus   = params.num_gpus as int
+        def per_part = (params.gpu_num_per_partition ?: 2) as int
+        if (n_gpus < 1) {
+            error "num_gpus must be >= 1"
+        }
+        if (params.run_partition.toString() == 'true') {
+            // --run-partition (opt-in) needs at least 2 GPUs, num_gpus a multiple of gpu_num_per_partition
+            // (tool default 2), and cannot be combined with an interval file.
+            if (n_gpus < 2) {
+                error "run_partition needs num_gpus >= 2"
+            }
+            if (n_gpus % per_part != 0) {
+                error "num_gpus (${n_gpus}) must be a multiple of gpu_num_per_partition (${per_part})"
+            }
+            if (params.target_list) {
+                error "DeepSomatic cannot use --run-partition together with calling intervals (pbrun: " +
+                      "'--run-partition cannot work with intervals'). Clear the calling intervals or turn off run_partition."
+            }
+        }
+        if (params.target_list && !params.target_list.toString().toLowerCase().endsWith('.bed')) {
+            log.warn "DeepSomatic will receive ${params.target_list} as --interval-file; it has only been run with BED files."
+        }
+    }
+
     log.info "callers: ${callers.join(', ')} | consensus: ${run_consensus ? 'yes' : 'no'} | tumor samples: ${params.runs.size()}"
 
     // -----------------------------------------------------------------------
@@ -108,7 +133,9 @@ workflow {
     }
 
     if ('deepsomatic' in callers) {
-        DEEPSOMATIC(paired_ch, ref_fasta, ref_fai)
+        // Shared calling intervals (same file as MuTect1/Manta/Strelka); [] = genome-wide
+        deepsomatic_intervals = params.target_list ? file(params.target_list, checkIfExists: true) : []
+        DEEPSOMATIC(paired_ch, ref_fasta, ref_fai, deepsomatic_intervals)
         deepsomatic_vcf = DEEPSOMATIC.out.vcf
     }
 

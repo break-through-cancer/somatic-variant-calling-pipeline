@@ -25,6 +25,16 @@ workflow MUTECT1_CALLING {
     // process sees an empty string.
     def NO_FILE = []
 
+    // force_calling turns on --force_output, which writes a call_stats row for every
+    // site in -L. Without a force-calling interval list to narrow -L, that is the whole
+    // target list -- or the whole genome when target_list is unset as well.
+    if (params.force_calling.toString() == 'true' && !params.force_calling_intervals) {
+        error "force_calling is on but force_calling_intervals is not set. MuTect1 would run " +
+              "--force_output across the entire target list (or the whole genome if target_list " +
+              "is unset too), writing a call_stats row for every base. Supply the force-calling " +
+              "interval list, or set force_calling = false."
+    }
+
     // force_calling_intervals only replaces target_list when force calling is explicitly
     // enabled; otherwise use target_list (or neither for genome-wide)
     use_force_calling_intervals = params.force_calling.toString() == 'true' && params.force_calling_intervals

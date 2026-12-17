@@ -32,11 +32,24 @@ with its index. Alignment is not done here.
 | Caller | Reports | Notes |
 |---|---|---|
 | MuTect1 | SNVs | scatter/gather + optional ContEst; code from the standalone `mutect-1` pipeline |
-| DeepSomatic | SNVs, indels | NVIDIA Parabricks, needs a GPU; code from the standalone `deepsomatic` pipeline |
+| DeepSomatic | SNVs, indels | NVIDIA Parabricks on 1, 2 or 4 GPUs per sample; code from the standalone `deepsomatic` pipeline |
 | Manta -> Strelka2 | SNVs, indels (+ SVs from Manta) | Manta runs first and its candidate small indels seed Strelka (`--indelCandidates`), as in nf-core/sarek |
 
-Pick any combination on the launch form. One optional set of calling intervals (BED or interval list, `target_list`) applies to MuTect1, Manta and
-Strelka (converted/compressed/indexed automatically for Manta/Strelka); `wes` switches Manta/Strelka to targeted mode.
+Pick any combination on the launch form. One optional set of calling intervals (BED or interval list, `target_list`) applies to MuTect1, DeepSomatic, Manta and
+Strelka (converted/compressed/indexed automatically for Manta/Strelka; DeepSomatic gets it as `--interval-file`); `wes` switches Manta/Strelka to targeted mode.
+
+### DeepSomatic options
+
+| Form field | Param | What it does |
+|---|---|---|
+| DeepSomatic GPUs per sample | `num_gpus` | 1, 2 or 4 GPUs per task. The GPUs requested from AWS Batch and `--num-gpus` always match. 1 GPU runs on 16 CPUs / 120 GB; 2 or 4 request a 4-GPU A10G host (48 vCPU, 192 GB first try, 352 GB on retry). |
+| DeepSomatic streams per GPU | `num_streams_per_gpu` | `--num-streams-per-gpu` (1-6). More streams use more host memory. |
+| DeepSomatic run partitions | `run_partition` | Opt-in `--run-partition`. Needs `num_gpus` >= 2, cannot be combined with calling intervals, and writes a plain VCF that is bgzipped afterwards (pbrun refuses `.gz` output with partitions). |
+| DeepSomatic GPUs per partition | `gpu_num_per_partition` | Only with `run_partition`; `num_gpus` must be a multiple of it (default 2). |
+
+On three WGS tumor/normal pairs (one run each, standalone pipeline), 4 GPUs ran about 3.3-3.5x faster and cost about 40% less in total than 1 GPU.
+`--run-partition` did not beat 4 GPUs without it, so it is off by default: on the sample we inspected, the two halves of the genome finished 18 minutes apart and the run waited for the slower one.
+`enable_gvcf` was removed (it matches the standalone pipeline).
 
 ## Consensus
 
@@ -59,7 +72,7 @@ count as support. The final VCF is the SNV consensus plus the indel consensus.
 
 Under `<outdir>/<sample>/`:
 
-- `<sample>.mutect1.pass.vcf`, `<sample>.mutectv1.final.vcf`, call stats (MuTect1)
+- `<sample>.mutect1.pass.vcf`, `<sample>.mutectv1.final.vcf`, call stats (MuTect1), and `<sample>.MuTect1.all.vcf` (every record, unfiltered; the only VCF that keeps force-called sites)
 - `<sample>.deepsomatic.vcf.gz` (DeepSomatic)
 - `<sample>_vs_<normal>.strelka.somatic_snvs.vcf.gz` / `.somatic_indels.vcf.gz` (Strelka)
 - `manta/<sample>.manta.{somatic_sv,diploid_sv,candidate_sv,candidate_small_indels}.vcf.gz`
@@ -87,6 +100,6 @@ mapping rules that register the BAM/CRAM and index files to samples; otherwise `
 
 ## Not included from the standalone pipelines
 
-- MuTect1's force-calling-interval helpers (`make_force_calling_intervals`).
+- MuTect1's force-calling-interval helpers (`make_force_calling_intervals`). `force_calling` still needs a `force_calling_intervals` list, and the run stops up front without one.
 - The duplicate-marking check (inputs are assumed to be preprocessed).
 - Alignment, BQSR and anything else upstream of variant calling.

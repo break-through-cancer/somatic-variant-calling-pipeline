@@ -71,19 +71,35 @@
         "type": "boolean",
         "default": false
       },
+      "num_gpus": {
+        "title": "DeepSomatic GPUs per sample",
+        "description": "Number of GPUs for each DeepSomatic task (1, 2 or 4). 1 = 16 CPUs / 120 GB. 2 or 4 pass --num-gpus and request a multi-GPU instance (A10G g5.12xlarge has 4 GPUs, 48 vCPU, 192 GiB; there is no 2-GPU A10G instance). Default: 1",
+        "type": "integer",
+        "default": 1,
+        "minimum": 1,
+        "maximum": 4
+      },
       "num_streams_per_gpu": {
-        "title": "Streams per GPU",
+        "title": "DeepSomatic streams per GPU",
         "description": "Number of streams to process per GPU (1-6). Higher values improve throughput but use more host memory (3 was OOM-killed at 60 GB on WGS). Default: 1",
         "type": "integer",
         "default": 1,
         "minimum": 1,
         "maximum": 6
       },
-      "enable_gvcf": {
-        "title": "Output gVCF",
-        "description": "Generate gVCF output in addition to VCF",
+      "run_partition": {
+        "title": "DeepSomatic run partitions (multi-GPU, experimental)",
+        "description": "Cannot be used with Calling intervals: leave that field blank when this is on, or the run stops before starting. Adds --run-partition to split the genome across GPU groups. Needs 2 or more GPUs. Leave off unless testing it. Default: off",
         "type": "boolean",
         "default": false
+      },
+      "gpu_num_per_partition": {
+        "title": "DeepSomatic GPUs per partition",
+        "description": "Only used when Run partitions is on. How many GPUs work together on each partition of the genome; GPUs per sample must be a multiple of this. The number of partitions is GPUs per sample divided by this value (4 GPUs at 2 per partition = 2 partitions). Default: 2 (the tool default)",
+        "type": "integer",
+        "default": 2,
+        "minimum": 1,
+        "maximum": 4
       },
       "scatter_count": {
         "title": "Scatter count",
@@ -101,7 +117,7 @@
       },
       "target_list": {
         "title": "Calling intervals (BED or interval list)",
-        "description": "Optional regions restricting all callers (MuTect1, Manta, Strelka), e.g. the WGS calling regions without decoy/alt contigs. Leave blank for genome-wide calling.",
+        "description": "Optional regions restricting all callers (MuTect1, DeepSomatic, Manta, Strelka), e.g. the WGS calling regions without decoy/alt contigs. Leave blank for genome-wide calling. Must be blank when DeepSomatic run partitions is on (the run stops before starting otherwise).",
         "type": "string",
         "multiple": false,
         "pathType": "reference",
