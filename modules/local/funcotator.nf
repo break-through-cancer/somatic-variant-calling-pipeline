@@ -3,14 +3,16 @@
 //
 // Params used: outdir, ref, normal_sample_name, funcotator_output_format, funcotator_compress,
 // funcotator_use_gnomad, funcotator_transcript_selection_mode, funcotator_remove_filtered,
-// funcotator_extra_args, funcotator_data_sources_url.
+// funcotator_extra_args, funcotator_data_sources_url. Defaults follow the production Funcotator
+// process (btc-wdl-pipelines, branch funcotator): GATK 4.2.4.0, data sources v1.7.20200521s,
+// filtered variants removed.
 //
 // Differences from the WDL:
 //   * tumor_barcode / normal_barcode default to the tumor sample name and the normal sample name
 //     (the WDL used "Unknown" unless control_id / case_id were given).
 //   * the data sources can be staged from S3 (a path) or downloaded in the task from a URL.
 //   * the MAF "placeholder index" is not created; the index output is optional.
-//   * not carried over: gatk4_jar_override, gcs_project_for_requester_pays, interval_list,
+//   * not carried over: gatk4_jar_override, gcs_project_for_requester_pays,
 //     annotation_defaults / annotation_overrides / excluded fields as separate inputs (pass them
 //     through funcotator_extra_args, e.g. "--annotation-default Center:BROAD").
 
@@ -23,7 +25,7 @@ def funcotatedExt() {
 process FUNCOTATOR {
     tag "${label}"
     label 'process_high'
-    container "broadinstitute/gatk:4.6.2.0"
+    container "broadinstitute/gatk:4.2.4.0"   // same GATK as the production Funcotator process
     publishDir "${params.outdir}/${sample_id}", mode: 'copy'
     errorStrategy 'retry'
     maxRetries 2
@@ -35,6 +37,7 @@ process FUNCOTATOR {
     path ref_dict
     path data_sources            // Funcotator data sources .tar.gz, or [] when data_sources_url is used
     path transcript_list         // optional list of transcript IDs, or []
+    path interval_list           // optional intervals to traverse (-L), or []
 
     output:
     tuple val(sample_id), path("${label}.funcotated.${funcotatedExt()}"), emit: annotated
@@ -46,6 +49,7 @@ process FUNCOTATOR {
     def java_mem   = task.memory ? Math.max(task.memory.toMega() - 1024, 1024) : 2048
     def tsm        = params.funcotator_transcript_selection_mode ? "--transcript-selection-mode ${params.funcotator_transcript_selection_mode}" : ''
     def tlist      = transcript_list ? "--transcript-list ${transcript_list}" : ''
+    def ilist      = interval_list ? "-L ${interval_list}" : ''
     def rm_filt    = params.funcotator_remove_filtered.toString() == 'true' ? '--remove-filtered-variants' : ''
     def tumor      = sample_id
     def normal     = params.normal_sample_name ?: 'Unknown'
@@ -91,6 +95,7 @@ process FUNCOTATOR {
         -R ${ref_fasta} \\
         -V ${vcf} \\
         -O ${out_file} \\
+        ${ilist} \\
         --annotation-default normal_barcode:${normal} \\
         --annotation-default tumor_barcode:${tumor} \\
         --annotation-default Center:${params.funcotator_center ?: 'Unknown'} \\

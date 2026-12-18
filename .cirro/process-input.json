@@ -8,6 +8,8 @@
   "run_consensus": "$.dataset.params.run_consensus",
   "run_funcotator": "$.dataset.params.run_funcotator",
   "funcotator_data_sources": "$.dataset.params.funcotator_data_sources",
+  "funcotator_transcript_list": "$.dataset.params.funcotator_transcript_list",
+  "funcotator_interval_list": "$.dataset.params.funcotator_interval_list",
   "funcotator_output_format": "$.dataset.params.funcotator_output_format",
   "funcotator_use_gnomad": "$.dataset.params.funcotator_use_gnomad",
   "funcotator_transcript_selection_mode": "$.dataset.params.funcotator_transcript_selection_mode",

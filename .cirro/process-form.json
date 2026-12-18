@@ -36,7 +36,25 @@
       },
       "funcotator_data_sources": {
         "title": "Funcotator data sources (.tar.gz)",
-        "description": "Required when Annotate with Funcotator is on. A copy on S3 of the Funcotator data sources tarball, e.g. funcotator_dataSources.v1.6.20190124s.tar.gz from gs://gcp-public-data--broad-references/funcotator/ (about 15 GB, includes gnomAD).",
+        "description": "Funcotator data sources tarball on S3. Default: the version used by the production Funcotator pipeline (v1.7.20200521s).",
+        "type": "string",
+        "multiple": false,
+        "pathType": "reference",
+        "file": "**/*",
+        "default": "s3://btc-refdata/funcotator/funcotator_dataSources.v1.7.20200521s.tar.gz"
+      },
+      "funcotator_transcript_list": {
+        "title": "Funcotator transcript list",
+        "description": "Optional file of transcript IDs that overrides the transcript selection. Default: the list used by the production Funcotator pipeline. Clear it to use the selection mode below.",
+        "type": "string",
+        "multiple": false,
+        "pathType": "reference",
+        "file": "**/*",
+        "default": "s3://btc-refdata/funcotator/transcriptList.exact_uniprot_matches.AKT1_CRLF2_FGFR1.txt"
+      },
+      "funcotator_interval_list": {
+        "title": "Funcotator intervals",
+        "description": "Optional BED or interval list; Funcotator then only traverses these regions. Leave blank to annotate every variant.",
         "type": "string",
         "multiple": false,
         "pathType": "reference",

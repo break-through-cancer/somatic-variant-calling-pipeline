@@ -86,14 +86,17 @@ Outputs (`<outdir>/<sample>/`): `<label>.funcotated.maf`, or `<label>.funcotated
 
 | Form field | Param | Notes |
 |---|---|---|
-| Funcotator data sources | `funcotator_data_sources` | **Required.** An S3 copy of the data sources tarball, e.g. `funcotator_dataSources.v1.6.20190124s.tar.gz` from `gs://gcp-public-data--broad-references/funcotator/` (about 15 GB with gnomAD). Copy it to S3 once. `funcotator_data_sources_url` (CLI only) downloads it in each task instead. |
+| Funcotator data sources | `funcotator_data_sources` | Defaults to `s3://btc-refdata/funcotator/funcotator_dataSources.v1.7.20200521s.tar.gz`, the one the production Funcotator pipeline uses. `funcotator_data_sources_url` (CLI only) downloads from a URL in each task instead, and wins when set. |
 | Funcotator output format | `funcotator_output_format` | `MAF` (default) or `VCF`. `funcotator_compress` (default on) bgzips VCF output. |
 | Funcotator: use gnomAD | `funcotator_use_gnomad` | Unpacks the gnomAD sources in the tarball; fails if there are none. |
-| Funcotator transcript selection | `funcotator_transcript_selection_mode` | `CANONICAL` (default) or `BEST_EFFECT`. `funcotator_transcript_list` overrides with a list of IDs. |
+| Funcotator transcript list | `funcotator_transcript_list` | Defaults to the production list `s3://btc-refdata/funcotator/transcriptList.exact_uniprot_matches.AKT1_CRLF2_FGFR1.txt`. When set it overrides the selection mode; clear it to use the mode. |
+| Funcotator transcript selection | `funcotator_transcript_selection_mode` | `CANONICAL` (default) or `BEST_EFFECT`; only matters without a transcript list. |
+| Funcotator intervals | `funcotator_interval_list` | Optional (`-L`); blank annotates every variant. |
 
+Defaults follow the production Funcotator process (`btc-wdl-pipelines`, branch `funcotator`): GATK 4.2.4.0, MAF output, filtered variants removed (`funcotator_remove_filtered`, on), gnomAD off, 4 CPUs / 16 GB with memory doubled on retry.
 Not on the form: `funcotator_remove_filtered`, `funcotator_center`, `funcotator_source`, `funcotator_extra_args` (anything else, e.g. `--annotation-default foo:bar`).
 The tumor and normal barcodes are set to the tumor and normal sample names; the WDL left them as `Unknown`.
-`gatk4_jar_override`, `gcs_project_for_requester_pays` and the WDL's `interval_list` were not ported.
+`gatk4_jar_override` and `gcs_project_for_requester_pays` were not ported.
 
 ## Outputs
 

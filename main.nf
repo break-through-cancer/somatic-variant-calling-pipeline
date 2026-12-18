@@ -95,10 +95,7 @@ workflow {
     if (run_funcotator) {
         if (!params.funcotator_data_sources && !params.funcotator_data_sources_url) {
             error "run_funcotator is on but no Funcotator data sources were given. Set funcotator_data_sources " +
-                  "(a .tar.gz on S3, e.g. a copy of funcotator_dataSources.v1.6.20190124s.tar.gz)."
-        }
-        if (params.funcotator_data_sources && params.funcotator_data_sources_url) {
-            error "Set only one of funcotator_data_sources and funcotator_data_sources_url"
+                  "(a .tar.gz on S3) or funcotator_data_sources_url."
         }
         if (!(params.ref.toString() in ['hg19', 'hg38'])) {
             error "Funcotator supports ref hg19 or hg38, got: ${params.ref}"
@@ -222,8 +219,10 @@ workflow {
             ref_fasta,
             ref_fai,
             ref_dict,
-            params.funcotator_data_sources ? file(params.funcotator_data_sources, checkIfExists: true) : [],
-            params.funcotator_transcript_list ? file(params.funcotator_transcript_list, checkIfExists: true) : []
+            // a data sources URL, when given, is downloaded in the task and wins over the S3 path
+            (params.funcotator_data_sources && !params.funcotator_data_sources_url) ? file(params.funcotator_data_sources, checkIfExists: true) : [],
+            params.funcotator_transcript_list ? file(params.funcotator_transcript_list, checkIfExists: true) : [],
+            params.funcotator_interval_list ? file(params.funcotator_interval_list, checkIfExists: true) : []
         )
     }
 }
