@@ -28,6 +28,64 @@
         "type": "boolean",
         "default": true
       },
+      "run_funcotator": {
+        "title": "Annotate with Funcotator",
+        "description": "Annotate one VCF per sample, with SNVs and indels together: the consensus VCF when a consensus is made, otherwise each selected caller's own VCF (Strelka's SNVs and indels are merged first). Needs the Funcotator data sources below.",
+        "type": "boolean",
+        "default": false
+      },
+      "funcotator_data_sources": {
+        "title": "Funcotator data sources (.tar.gz)",
+        "description": "Funcotator data sources tarball on S3. Default: the version used by the production Funcotator pipeline (v1.7.20200521s).",
+        "type": "string",
+        "multiple": false,
+        "pathType": "reference",
+        "file": "**/*",
+        "default": "s3://btc-refdata/funcotator/funcotator_dataSources.v1.7.20200521s.tar.gz"
+      },
+      "funcotator_transcript_list": {
+        "title": "Funcotator transcript list",
+        "description": "Optional file of transcript IDs that overrides the transcript selection. Default: the list used by the production Funcotator pipeline. Clear it to use the selection mode below.",
+        "type": "string",
+        "multiple": false,
+        "pathType": "reference",
+        "file": "**/*",
+        "default": "s3://btc-refdata/funcotator/transcriptList.exact_uniprot_matches.AKT1_CRLF2_FGFR1.txt"
+      },
+      "funcotator_interval_list": {
+        "title": "Funcotator intervals",
+        "description": "Optional BED or interval list; Funcotator then only traverses these regions. Leave blank to annotate every variant.",
+        "type": "string",
+        "multiple": false,
+        "pathType": "reference",
+        "file": "**/*"
+      },
+      "funcotator_output_format": {
+        "title": "Funcotator output format",
+        "description": "MAF or VCF.",
+        "type": "string",
+        "enum": [
+          "MAF",
+          "VCF"
+        ],
+        "default": "MAF"
+      },
+      "funcotator_use_gnomad": {
+        "title": "Funcotator: use gnomAD",
+        "description": "Unpack and use the gnomAD sources inside the data sources tarball. Fails if the tarball has none.",
+        "type": "boolean",
+        "default": false
+      },
+      "funcotator_transcript_selection_mode": {
+        "title": "Funcotator transcript selection",
+        "description": "How the transcript for detailed annotation is chosen.",
+        "type": "string",
+        "enum": [
+          "CANONICAL",
+          "BEST_EFFECT"
+        ],
+        "default": "CANONICAL"
+      },
       "ref": {
         "title": "Reference genome",
         "description": "Reference genome build. The selected build must match the FASTA, dictionary, indexes, annotation VCFs, and BAM alignment build.",

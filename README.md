@@ -11,6 +11,8 @@ discovered from **one input dataset**, so no master samplesheet is needed.
 BAM/CRAM  ->  MuTect1 ----------------\
           ->  DeepSomatic -------------+->  consensus (optional)
           ->  Manta -> Strelka2 -------/
+                                              |
+                                              +->  Funcotator annotation (optional)
 ```
 
 ## Input
@@ -68,6 +70,34 @@ SNVs use every selected caller. Indels use only the callers that report indels (
 Only `PASS` records count by default (`pass_only`), so DeepSomatic's `RefCall` records don't
 count as support. The final VCF is the SNV consensus plus the indel consensus.
 
+## Annotation (Funcotator, optional)
+
+Tick **Annotate with Funcotator** to annotate one VCF per sample with GATK Funcotator. It is a Nextflow port of the
+`Funcotate` task in `funcotator.wdl` (`btc-wdl-pipelines`, branch `funcotator-structured-input`).
+
+What gets annotated, always as **one VCF with SNVs and indels together**:
+
+| Situation | Annotated VCF |
+|---|---|
+| A consensus is made | `<sample>.final_consensus.vcf.gz` (already the SNV consensus plus the indel consensus) |
+| No consensus | each selected caller's own VCF, `<sample>.<caller>`. Strelka's SNV and indel VCFs are merged first. |
+
+Outputs (`<outdir>/<sample>/`): `<label>.funcotated.maf`, or `<label>.funcotated.vcf.gz` (+ `.tbi`) when the format is VCF.
+
+| Form field | Param | Notes |
+|---|---|---|
+| Funcotator data sources | `funcotator_data_sources` | Defaults to `s3://btc-refdata/funcotator/funcotator_dataSources.v1.7.20200521s.tar.gz`, the one the production Funcotator pipeline uses. `funcotator_data_sources_url` (CLI only) downloads from a URL in each task instead, and wins when set. |
+| Funcotator output format | `funcotator_output_format` | `MAF` (default) or `VCF`. `funcotator_compress` (default on) bgzips VCF output. |
+| Funcotator: use gnomAD | `funcotator_use_gnomad` | Unpacks the gnomAD sources in the tarball; fails if there are none. |
+| Funcotator transcript list | `funcotator_transcript_list` | Defaults to the production list `s3://btc-refdata/funcotator/transcriptList.exact_uniprot_matches.AKT1_CRLF2_FGFR1.txt`. When set it overrides the selection mode; clear it to use the mode. |
+| Funcotator transcript selection | `funcotator_transcript_selection_mode` | `CANONICAL` (default) or `BEST_EFFECT`; only matters without a transcript list. |
+| Funcotator intervals | `funcotator_interval_list` | Optional (`-L`); blank annotates every variant. |
+
+Defaults follow the production Funcotator process (`btc-wdl-pipelines`, branch `funcotator`): GATK 4.2.4.0, MAF output, filtered variants removed (`funcotator_remove_filtered`, on), gnomAD off, 4 CPUs / 16 GB with memory doubled on retry.
+Not on the form: `funcotator_remove_filtered`, `funcotator_center`, `funcotator_source`, `funcotator_extra_args` (anything else, e.g. `--annotation-default foo:bar`).
+The tumor and normal barcodes are set to the tumor and normal sample names; the WDL left them as `Unknown`.
+`gatk4_jar_override` and `gcs_project_for_requester_pays` were not ported.
+
 ## Outputs
 
 Under `<outdir>/<sample>/`:
@@ -77,6 +107,7 @@ Under `<outdir>/<sample>/`:
 - `<sample>_vs_<normal>.strelka.somatic_snvs.vcf.gz` / `.somatic_indels.vcf.gz` (Strelka)
 - `manta/<sample>.manta.{somatic_sv,diploid_sv,candidate_sv,candidate_small_indels}.vcf.gz`
 - `<sample>.final_consensus.vcf.gz`, `<sample>.consensus_log.txt`, `snv_*` / `indel_*` consensus files
+- `<label>.funcotated.maf` or `.vcf.gz` (Funcotator, when ticked)
 
 The caller names are in the filenames, the same as the standalone pipelines, so existing
 downstream tools keep working.
@@ -86,8 +117,8 @@ downstream tools keep working.
 ```
 main.nf                         workflow: validation, caller selection, consensus
 nextflow.config                 param defaults
-modules/local/                  mutect1.nf, deepsomatic.nf, manta.nf, strelka.nf, consensus.nf
-subworkflows/local/             mutect1_calling, manta_strelka, consensus_calling
+modules/local/                  mutect1.nf, deepsomatic.nf, manta.nf, strelka.nf, consensus.nf, funcotator.nf
+subworkflows/local/             mutect1_calling, manta_strelka, consensus_calling, annotate_inputs
 .cirro/                         preprocess.py, process-form.json, process-input.json, process-compute.config
 ```
 
